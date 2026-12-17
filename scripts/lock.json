@@ -1,0 +1,39 @@
+{
+  "ccfingerprint": "ccfingerprint-a8913cf9ddd09b0b4cb8cc55c0c2fbef3c9b3249",
+  "commander": "14.0.3",
+  "lmfpd-sdk": "0.2.2",
+  "lmfpd-data": "0.0.1797250107772",
+  "archives": {
+    "sdk.tgz": "e74fff35a47fb664df888662606b20b0ee25a7cc5c55f842e6df7424ba70cfc1",
+    "commander.tgz": "5849703c500e0f324eb01340d8bda1f9ec48fc37bb7be9712eb0dd52aad92f6c",
+    "data.tgz": "e564b7051689c6fa1b84f785a2556cfd6f93a884bd16bb5b8b2f8d529b7e77f3",
+    "cc.tgz": "47161a784541a748a87688a3967559e5478004134ba4e18f9b31b0c415285843",
+    "lmfpd.tgz": "62a0bdbcd1aae84d43b20c60787945339aae3a93f9f17485b902e74770e5fa2b"
+  },
+  "files": {
+    "cc/LICENSE": "c9f43dbfa744302570fb8ce61b500fef9c913b0b047ea244a060e52b2aeeb8cd",
+    "cc/src/dataset.json": "bc4d8c8757da5ac9363260d6412af393e06a71c62e124505f5d28cfa0be5ca0f",
+    "cc/src/iq.js": "46d6872728a045dcfad0bcb219b69f9c834ded4ec4664dd780cf18cc10a8877d",
+    "cc/src/stats.js": "a17ed4276e50aa276a7f6600d05ef700e04e7b35e5124d629fd01ab6a3ec0732",
+    "cc/src/verify.js": "ebe1e98546af9fae7c7742cc8caf8e415ebe48a1de24fcf22c99a34f796b0e7e",
+    "data/LICENSE": "238afb57e498990742f84b9ce6167b4e256ac06104a9938ce953bc41c14bea51",
+    "data/shared_detector.bin": "37c2117e6c96658a23affeb43fffe65504aef3ee50e29fc33c998e99c2e1fda7",
+    "data/unified_bank.json": "d44faef5fed0521c775a231b23e9c058a7b54b9e2adf51ae3c82c7b5c15fc02e",
+    "lmfpd/LICENSE": "238afb57e498990742f84b9ce6167b4e256ac06104a9938ce953bc41c14bea51",
+    "lmfpd/fpd-22jkk6wg.js": "8848407c22b0c9639c74cf68982de026bc6ff6b666b2f91374988b928c7929a3",
+    "lmfpd/fpd-556edn2s.js": "a38b138c44fa6a94856e4383b9d73200bcf0ca45f8b8211655fcd0a181c1cbc4",
+    "lmfpd/fpd-56hywvkv.js": "cb6a81c43b6ebe3112eda14f2a55cf36bdf4ccd4f797e0ddb20c5124296d9a2a",
+    "lmfpd/fpd-7wqdxtc5.js": "b942a5a31559b5a2f76af17bd43eea8a70aa0c72b2e00fbf0f8c21efe99ff245",
+    "lmfpd/fpd-gdzsdrdm.js": "db8ff2b0ac8ab222459921fe8394328bfb1f716edcc062bd7dbb6284cb339522",
+    "lmfpd/fpd-tzjpngqj.js": "37b04819f16b741125ba9af730693499e2a54b35bdfc0c9c1b82a4123e31627a",
+    "lmfpd/matrix.LICENSE": "ac84c8235d52c5ed36243732bd33b96e37f2f8879a701682023194ad5dad8e67",
+    "lmfpd/suite.mjs": "7d89790d0cfe98a23803e161db96a7f818f5c9202b6f7cd42edacb1572b5b7d0",
+    "lmfpd/tokenizer.mjs": "60e01df23394c4637476fbdd803d178d63525d0b1540ec77f1d89a521b446b3f",
+    "lmfpd/tokenizer_bank.json": "6dbf15a693deabfc36c4dfab9da64e9cdeee518f54eecf9cc69567ff5af26723",
+    "lmfpd/train.mjs": "c9cf9e8e883a50b9369359cb5f2e531de2bfb4e03e631ba46c1953004cf701b5",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "sdk/LICENSE": "238afb57e498990742f84b9ce6167b4e256ac06104a9938ce953bc41c14bea51",
+    "sdk/core.mjs": "7c3e55e668f833a4a98fb071456a44ddc3eb17779df939b63362ba88675d539d"
+  },
+  "lmfpd": "0.0.1797262339407"
+}
