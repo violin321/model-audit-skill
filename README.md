@@ -13,13 +13,22 @@
 以下终端摘要和截图使用同一组虚构模型与数据，种子为 42。
 
 ```text
-codex magpie/example/model-a high quick seed 42 有效 4/4 答对 11/12 served example/model-a example/model-a 81.25%
-codex magpie/example/model-b high quick seed 42 有效 4/4 答对 9/12 served example/model-b example/model-b 63.50%
+codex magpie/example/lumo-2.1 high quick seed 42 有效 4/4 答对 11/12 served example/lumo-2.1 lumo-2.1 81.25%
+codex magpie/example/brio-3.2 high quick seed 42 有效 4/4 答对 9/12 served example/brio-3.2 lumo-2.0 63.50%
 ```
 
-用浏览器离线打开 `report.html`，按轮次比较各模型的答题、指纹与性能。展开「查看本轮详情」可核对错题、日志和样本摘要。
+离线打开 `report.html`，每轮卡片直接列出数字指纹 Top 3。右侧请求的是 `brio-3.2`，首位却是 `lumo-2.0`，因此出现黄色提醒。展开「查看本轮详情」可核对错题、日志和样本摘要。`report.md` 在每轮指纹明细中提供相同的候选、合计和提示。
 
-![虚构抽测报告，两个模型同轮答对 11 题和 9 题，首字延迟分别为 420 毫秒和 1.25 秒](docs/preview-report.png)
+![虚构报告的两张卡片显示 Top 3 概率条、家族合计，以及右侧请求与首位候选偏离的黄色徽章](docs/preview-report.png)
+
+### 怎样读数字指纹
+
+- **范围**　沿用检测器排名，最多列三项。对前三名涉及的家族，若本轮返回了多个同族候选，就合计所有返回的同族有效概率，标出有概率的项数和同族返回数。未返回的候选不参与计算。部分样本只列排名，旧记录仅有首选时只展示该项。
+- **匹配一致**　仅在生成报告时比较请求模型最后一段和首位候选。忽略大小写、末尾的 `-low/-medium/-high/-xhigh/-max/-ultra`、`-free` 和合法月日快照（如 `-1214`、`-1017`），支持组合。保留 Qwen 的型号名 Max，按参考库合并明确别名，例如 `gpt-6-astra` 与 `gpt-6.1-sol`。
+- **同系波动**　同家族、同产品线、同主版本且次版本相差 1（省略按 0），本轮同族可得概率合计至少 80%，提示「同系波动，可结合 Top 3 或多轮复测」。合并条目按其列出的版本判断近邻。80% 是展示用经验阈值。
+- **指纹偏离**　可比的其他型号或家族标黄，建议换随机题复测。使用 `--fixed` 时提醒「固定题区分度可能偏弱」。缺少请求、无法识别型号、首位概率不可用或私库标签缺少可比依据时显示未知。
+
+这些提示只解释闭集相似度。命令行摘要、`summary.json`、监测阈值和退出码沿用原有规则。
 
 ## 环境
 

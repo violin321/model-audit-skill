@@ -1,9 +1,13 @@
 import datetime as dt
 import json
 import tempfile
+from html import escape
 from pathlib import Path
 
 from audit import STORE
+from fingerprint_view import (
+    FIXED, WARNING, fingerprint, percentage, probabilities_available, probability,
+)
 from probes import checked
 from report_html import dashboard
 from storage import location, locked, private, read, write
@@ -405,6 +409,14 @@ def display_row(row):
     cfg["served"] = cfg.get("served") or []
     view = dict(round="未知", valid="未知", attempts="未知", excluded=[], numbers="未知")
     view.update(row, config=cfg)
+    if row.get("fp") is not None:
+        # Sanitize presentation copies only; compact() and saved rows keep their contract.
+        fp = dict(row["fp"])
+        if not probabilities_available(fp):
+            fp["probability"] = None
+        else:
+            fp["probability"] = probability(fp.get("probability"))
+        view["fp"] = fp
     view["sample_sha256"] = row.get("sample_sha256") or "未知"
     view["metrics"] = [
         {**(m or {}), "state": (m or {}).get("state") or "未知"}
@@ -418,14 +430,38 @@ def display_row(row):
         if row.get(key) is None:
             view.pop(key, None)
         else:
-            view[key] = {**dict.fromkeys(fields, "未知"), **row[key]}
+            view[key] = {**dict.fromkeys(fields, "未知"), **view[key]}
     return view
+
+
+def markdown(value):
+    return escape(str(value), quote=False).translate(str.maketrans({
+        "|": "&#124;", "[": "&#91;", "]": "&#93;", "\n": " ", "\r": " ",
+    }))
+
+
+def fingerprint_lines(source):
+    view = fingerprint(source)
+    entries = [
+        f"{i}. {markdown(c.name or '未知')} {percentage(c.probability)}"
+        for i, c in enumerate(view.top, 1)
+    ]
+    lines = ["- 数字指纹 Top 3　" + (" · ".join(entries) or "无排名")]
+    lines.extend("- " + markdown(total) for total in view.totals)
+    if view.note:
+        lines.append("- " + view.note)
+    if view.verdict == WARNING:
+        warning = WARNING + ("。" + FIXED if view.fixed else "")
+        lines.append(f"- 🟡 <mark>{warning}</mark>")
+    else:
+        lines.append("- " + view.verdict)
+    return lines
 
 
 def render(rows, stamp, past, annotations=None):
     past = list(past)
     lines = [
-        f"# 本机模型抽测 · {stamp}",
+        f"# 本机模型抽测 · {markdown(stamp)}",
         "",
         "候选概率仅反映参考库内部相似度。网关 served 为本层观测，远端实际身份、内部重试及思考预算未知。",
         "",
@@ -436,18 +472,18 @@ def render(rows, stamp, past, annotations=None):
         for row in views:
             iq = row.get("iq", {})
             lines.append(
-                f"|{row['round']}|{row['config']['route']}|{row['valid']}/{row['attempts']}|"
-                f"{iq.get('correct', '未知')}/{iq.get('total', '未知')}|{candidate(row)}|"
+                f"|{markdown(row['round'])}|{markdown(row['config']['route'])}|{markdown(row['valid'])}/{markdown(row['attempts'])}|"
+                f"{markdown(iq.get('correct', '未知'))}/{markdown(iq.get('total', '未知'))}|{markdown(candidate(row))}|"
             )
         lines.append("")
     for source, row in zip(rows, views):
         cfg = row["config"]
         lines += [
-            f"## 第 {row['round']} 轮 · {compact(row)}",
+            f"## 第 {markdown(row['round'])} 轮 · {markdown(compact(row))}",
             "",
-            f"- 版本 {cfg['version']}，事件模型 {cfg['observed'] or '未知'}。",
-            f"- 排除项 {row['excluded'] or '无'}，数字要求和实际数量 {row['numbers']}。",
-            *telemetry(row["metrics"]),
+            markdown(f"- 版本 {cfg['version']}，事件模型 {cfg['observed'] or '未知'}。"),
+            markdown(f"- 排除项 {row['excluded'] or '无'}，数字要求和实际数量 {row['numbers']}。"),
+            *map(markdown, telemetry(row["metrics"])),
         ]
         notes = []
         if "discarded_fp" in row:
@@ -456,12 +492,13 @@ def render(rows, stamp, past, annotations=None):
         if "fp" in row:
             fp = row["fp"]
             lines.append(
-                f"- 指纹 {fp['decision']}，采用 {fp['used_outputs']} 组。完整候选见 summary.json。"
+                f"- 指纹 {markdown(fp['decision'])}，采用 {markdown(fp['used_outputs'])} 组。完整候选见 summary.json。"
             )
+        lines.extend(fingerprint_lines(source))
         if "iq" in row:
             iq = row["iq"]
             lines.append(
-                f"- 题单分数 {iq['score']}，各难度正确率 {iq['byLevel']}，错题 {iq['missed']}。"
+                markdown(f"- 题单分数 {iq['score']}，各难度正确率 {iq['byLevel']}，错题 {iq['missed']}。")
             )
         for key, label in [
             ("identity", "知识与能力"),
@@ -471,11 +508,11 @@ def render(rows, stamp, past, annotations=None):
             ("effort_check", "当前与低档中位数"),
         ]:
             if key in row:
-                lines.append(f"- {label} {row[key]}")
+                lines.append(f"- {label} {markdown(row[key])}")
                 notes.append((label, row[key]))
         if "tokenizer" in row:
             tok = row["tokenizer"]
-            lines.append(f"- 分词器 {tok['status']} {tok.get('verdict', '未知')}")
+            lines.append(markdown(f"- 分词器 {tok['status']} {tok.get('verdict', '未知')}"))
             notes.append(("分词器", [tok["status"], tok.get("verdict")]))
         try:
             comparison = compare(source, past)
@@ -485,8 +522,8 @@ def render(rows, stamp, past, annotations=None):
             annotations.append([*notes, ("历史对照", comparison)])
         lines.extend(
             [
-                "- " + comparison,
-                "- 样本摘要 SHA-256 " + row["sample_sha256"],
+                "- " + markdown(comparison),
+                "- 样本摘要 SHA-256 " + markdown(row["sample_sha256"]),
                 "",
             ]
         )

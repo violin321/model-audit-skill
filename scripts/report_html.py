@@ -7,6 +7,8 @@ import math
 from collections import Counter
 from html import escape
 
+from fingerprint_view import FIXED, MATCH, NEAR, WARNING, fingerprint, percentage
+
 CSS = """
 * { box-sizing: border-box; min-width: 0 }
 body {
@@ -51,6 +53,14 @@ small { font-size: 14px; font-weight: 500; color: var(--muted) }
 h4 { font-size: 16px; margin: 18px 0 10px }
 .bar { display: grid; grid-template-columns: 38% 1fr 26%;
   align-items: center; gap: 10px; margin: 8px 0; font-size: 14px }
+.badge { font-size: 13px; font-weight: 600; border-radius: 6px; padding: 3px 9px;
+  background: #eef2f6; color: var(--muted) }
+.match { background: #e1f4ee; color: #06645c }
+.near { background: #eaf0ff; color: #304f9b }
+.warning { background: #fff2c2; color: #784708 }
+.fingerprint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px }
+.fingerprint + .bar { margin-top: 0 }
+p.badge { margin-top: 8px }
 .bar b { text-align: right; font-weight: 600 }
 progress { appearance: none; width: 100%; height: 9px; border: 0;
   border-radius: 10px; background: #e8eef3; color: var(--accent) }
@@ -72,6 +82,7 @@ footer { margin-top: 18px }
 }
 @media (max-width: 500px) {
   h1 { font-size: 25px }
+  aside.warning { text-wrap: balance }
   .stats div { padding: 0 6px; text-align: center }
   .stats dd { font-size: clamp(16px, 5.2vw, 20px) }
   .stats small { display: block }
@@ -115,29 +126,27 @@ def bar(label, value, maximum, formatted):
     return f'<div class="bar"><span>{text(label)}</span>{track}<b>{text(formatted)}</b></div>'
 
 
-def candidates(fp):
-    decision = fp.get("decision")
-    if decision == "not_model":
-        return "<p>数列分布异常，无法排名。</p>"
-    if decision == "unscorable":
-        return "<p>样本不足，无法评分。</p>"
-    results = fp.get("results") or []
-    if not results and fp.get("prediction"):
-        results = [dict(model=fp["prediction"], probability=fp.get("probability"))]
-    lines = []
-    if decision == "partial":
-        lines.append('<p class="muted">部分样本，仅供排名。</p>')
-    elif number(fp.get("probability")) is not None and fp["probability"] < 0.5:
-        lines.append('<p class="muted">首位候选概率低于 50%，置信度低。</p>')
-    for item in results[:3]:
-        if not isinstance(item, dict):
-            continue
-        prob = item.get("probability") if decision != "partial" else None
-        label = percent(prob)
-        if label == "未知":
-            label = "概率不可用"
-        lines.append(bar(item.get("model") or item.get("display_name"), prob, 1, label))
-    return "".join(lines) or '<p class="muted">暂无候选</p>'
+def candidates(view):
+    style, title = {
+        WARNING: ("warning", "指纹偏离"),
+        NEAR: ("near", "同系波动"),
+        MATCH: ("match", MATCH),
+    }.get(view.verdict, ("", view.verdict))
+    lines = [
+        '<h4 class="fingerprint">数字指纹 · Top 3'
+        f'<span class="badge {style}">{text(title)}</span></h4>'
+    ]
+    for item in view.top:
+        lines.append(bar(item.name, item.probability, 1, percentage(item.probability)))
+    for note in [*view.totals, view.note]:
+        if note:
+            lines.append(f'<p class="muted">{text(note)}</p>')
+    if view.verdict in (NEAR, WARNING):
+        message = view.verdict
+        if view.verdict == WARNING and view.fixed:
+            message += "。" + FIXED
+        lines.append(f'<p class="badge {style}">{text(message)}</p>')
+    return "".join(lines)
 
 
 def measurements(logs):
@@ -193,7 +202,7 @@ def counts(pairs):
     return lines
 
 
-def card(row, metrics, maxima, notes):
+def card(row, metrics, maxima, notes, view):
     cfg = row.get("config") or {}
     iq = row.get("iq") or {}
     fp = row.get("fp") or {}
@@ -231,7 +240,7 @@ def card(row, metrics, maxima, notes):
         <div><dt>IQ 答对</dt><dd>{text(iq.get('correct'))} <small>/ {text(iq.get('total'))} 题</small></dd></div>
         <div><dt>IQ 得分</dt><dd class="score">{text(iq.get('score'))} <small>/ 100</small></dd></div>
       </dl>
-      <h4>数字指纹 · Top 候选</h4>{candidates(fp)}
+      {candidates(view)}
       <h4>性能对比</h4>{performance(values, maxima)}
       {route}
       <details><summary>查看本轮详情</summary>{details}</details>
@@ -244,6 +253,7 @@ def dashboard(rows, stamp, annotations=None):
     except (ValueError, TypeError):
         time = stamp
     groups = {}
+    warnings = []
     modes, seeds = [], []
     for index, row in enumerate(rows):
         cfg = row.get("config") or {}
@@ -251,12 +261,21 @@ def dashboard(rows, stamp, annotations=None):
         seeds.append(text(cfg.get("seed")))
         logs = [m or {} for m in row.get("metrics") or []]
         notes = annotations[index] if annotations else []
-        groups.setdefault(text(row.get("round")), []).append((row, measurements(logs), notes))
+        view = fingerprint(row)
+        if view.verdict == WARNING:
+            warnings.append(view)
+        groups.setdefault(text(row.get("round")), []).append((row, measurements(logs), notes, view))
     sections = []
     for round_id, records in groups.items():
-        maxima = [max(v or 0 for v in column) for column in zip(*(m[0] for _, m, _ in records))]
-        cards = "".join(card(row, data, maxima, notes) for row, data, notes in records)
+        maxima = [max(v or 0 for v in column) for column in zip(*(m[0] for _, m, _, _ in records))]
+        cards = "".join(card(row, data, maxima, notes, view) for row, data, notes, view in records)
         sections.append(f'<section><h2>第 {round_id} 轮</h2><div class="grid">{cards}</div></section>')
+    banner = ""
+    if warnings:
+        message = f"{len(warnings)} 项{WARNING}"
+        if any(view.fixed for view in warnings):
+            message += "。" + FIXED
+        banner = f'<aside class="warning">{text(message)}</aside>'
     digest = base64.b64encode(hashlib.sha256(CSS.encode()).digest()).decode()
     return f"""<!doctype html>
 <html lang="zh-CN"><head>
@@ -268,6 +287,7 @@ def dashboard(rows, stamp, annotations=None):
 <header><h1>模型抽测报告</h1>
 <p><span>测试时间 {text(time)}</span><span>模式 {'、'.join(dict.fromkeys(modes)) or '未知'}</span>
 <span>种子 {'、'.join(dict.fromkeys(seeds)) or '未知'}</span></p></header>
+{banner}
 <aside>候选概率只表示参考库内的相似度。served 记录网关返回的模型标识，无法据此确认远端身份、内部重试或推理预算。</aside>
 {''.join(sections) or '<p>暂无抽测记录</p>'}
 <footer>性能条按同轮各项最大值缩放，仅统计已关联的 HTTP 成功请求。TTFT 为首字延迟，越短越好。端到端速度取各次输出 Token 数除以总耗时的平均值。HTTP 错误率仅统计已关联且有状态码的请求。</footer>
