@@ -5,6 +5,7 @@ from pathlib import Path
 
 from audit import STORE
 from probes import checked
+from report_html import dashboard
 from storage import location, locked, private, read, write
 
 
@@ -397,7 +398,31 @@ def baseline(args):
             return 2
 
 
-def render(rows, stamp, past):
+def display_row(row):
+    """Fill gaps in older summaries for presentation only."""
+    cfg = dict(client="未知", route="未知", level="未知", seed="未知", version="未知", observed=[])
+    cfg.update(row.get("config") or {})
+    cfg["served"] = cfg.get("served") or []
+    view = dict(round="未知", valid="未知", attempts="未知", excluded=[], numbers="未知")
+    view.update(row, config=cfg)
+    view["sample_sha256"] = row.get("sample_sha256") or "未知"
+    view["metrics"] = [
+        {**(m or {}), "state": (m or {}).get("state") or "未知"}
+        for m in row.get("metrics") or []
+    ]
+    for key, fields in [
+        ("fp", ("decision", "used_outputs")),
+        ("iq", ("score", "byLevel", "missed")),
+        ("tokenizer", ("status",)),
+    ]:
+        if row.get(key) is None:
+            view.pop(key, None)
+        else:
+            view[key] = {**dict.fromkeys(fields, "未知"), **row[key]}
+    return view
+
+
+def render(rows, stamp, past, annotations=None):
     past = list(past)
     lines = [
         f"# 本机模型抽测 · {stamp}",
@@ -405,16 +430,17 @@ def render(rows, stamp, past):
         "候选概率仅反映参考库内部相似度。网关 served 为本层观测，远端实际身份、内部重试及思考预算未知。",
         "",
     ]
+    views = [display_row(row) for row in rows]
     if len(rows) > 1:
         lines.extend(["|轮次|请求|有效/调用|正确/题数|候选|", "|---|---|---|---|---|"])
-        for row in rows:
+        for row in views:
             iq = row.get("iq", {})
             lines.append(
                 f"|{row['round']}|{row['config']['route']}|{row['valid']}/{row['attempts']}|"
                 f"{iq.get('correct', '未知')}/{iq.get('total', '未知')}|{candidate(row)}|"
             )
         lines.append("")
-    for row in rows:
+    for source, row in zip(rows, views):
         cfg = row["config"]
         lines += [
             f"## 第 {row['round']} 轮 · {compact(row)}",
@@ -423,8 +449,10 @@ def render(rows, stamp, past):
             f"- 排除项 {row['excluded'] or '无'}，数字要求和实际数量 {row['numbers']}。",
             *telemetry(row["metrics"]),
         ]
+        notes = []
         if "discarded_fp" in row:
             lines.append("- 首轮数列分布异常，已按显式选项换题一次，本次仅供参照。")
+            notes.append(("换题", "首轮数列分布异常，已换题一次，仅供参照。"))
         if "fp" in row:
             fp = row["fp"]
             lines.append(
@@ -444,17 +472,25 @@ def render(rows, stamp, past):
         ]:
             if key in row:
                 lines.append(f"- {label} {row[key]}")
+                notes.append((label, row[key]))
         if "tokenizer" in row:
             tok = row["tokenizer"]
             lines.append(f"- 分词器 {tok['status']} {tok.get('verdict', '未知')}")
+            notes.append(("分词器", [tok["status"], tok.get("verdict")]))
+        try:
+            comparison = compare(source, past)
+        except (KeyError, TypeError, AttributeError):
+            comparison = "历史字段不完整，跳过趋势。"
+        if annotations is not None:
+            annotations.append([*notes, ("历史对照", comparison)])
         lines.extend(
             [
-                "- " + compare(row, past),
+                "- " + comparison,
                 "- 样本摘要 SHA-256 " + row["sample_sha256"],
                 "",
             ]
         )
-        past.append(("本次先前轮次", row))
+        past.append(("本次先前轮次", source))
     lines.append(
         "速度为输出 token 除以总耗时，HTTP 仅统计已关联状态。上下文长度为估算值。缺失证据标为未知。"
     )
@@ -476,10 +512,12 @@ def html_report(report):
 
 def save(rows, png=False, saved_numbers=None):
     stamp = dt.datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%z")
-    report = render(rows, stamp, list(history()))
+    annotations = []
+    report = render(rows, stamp, list(history()), annotations)
+    page = dashboard(rows, stamp, annotations)
     directory = Path(tempfile.mkdtemp(prefix=stamp + "-", dir=private(STORE)))
     (directory / "report.md").write_text(report)
-    (directory / "report.html").write_text(html_report(report))
+    (directory / "report.html").write_text(page, encoding="utf-8")
     if saved_numbers:
         write(directory / "numbers.json", {"rounds": saved_numbers})
     write(directory / "summary.json", rows)
@@ -487,5 +525,5 @@ def save(rows, png=False, saved_numbers=None):
         from picture import picture
 
         for index, row in enumerate(rows, 1):
-            picture(compact(row), directory / f"report-{index}.png")
+            picture(compact(display_row(row)), directory / f"report-{index}.png")
     return directory / "report.md"

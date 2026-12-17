@@ -8,6 +8,19 @@
 
 首次结果可以作为基线。判断性能变化时要检查题目、档位、有效样本量和路由是否可比。数字排名只覆盖参考库中的候选，自述与相似度都无法证明后端身份。
 
+## 效果预览
+
+以下终端摘要和截图使用同一组虚构模型与数据，种子为 42。
+
+```text
+codex magpie/example/model-a high quick seed 42 有效 4/4 答对 11/12 served example/model-a example/model-a 81.25%
+codex magpie/example/model-b high quick seed 42 有效 4/4 答对 9/12 served example/model-b example/model-b 63.50%
+```
+
+用浏览器离线打开 `report.html`，按轮次比较各模型的答题、指纹与性能。展开「查看本轮详情」可核对错题、日志和样本摘要。
+
+![虚构抽测报告，两个模型同轮答对 11 题和 9 题，首字延迟分别为 420 毫秒和 1.25 秒](docs/preview-report.png)
+
 ## 环境
 
 | 用途 | 所需环境 |
