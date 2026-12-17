@@ -9,7 +9,6 @@ from fingerprint_view import (
     FIXED, WARNING, fingerprint, percentage, probabilities_available, probability,
 )
 from probes import checked
-from report_html import dashboard
 from storage import location, locked, private, read, write
 
 
@@ -547,14 +546,18 @@ def html_report(report):
     )
 
 
-def save(rows, png=False, saved_numbers=None):
+def save(rows, png=False, saved_numbers=None, *, html=False):
     stamp = dt.datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%z")
-    annotations = []
+    annotations = [] if html else None
     report = render(rows, stamp, list(history()), annotations)
-    page = dashboard(rows, stamp, annotations)
+    if html:
+        from report_html import dashboard
+
+        page = dashboard(rows, stamp, annotations)
     directory = Path(tempfile.mkdtemp(prefix=stamp + "-", dir=private(STORE)))
     (directory / "report.md").write_text(report)
-    (directory / "report.html").write_text(page, encoding="utf-8")
+    if html:
+        (directory / "report.html").write_text(page, encoding="utf-8")
     if saved_numbers:
         write(directory / "numbers.json", {"rounds": saved_numbers})
     write(directory / "summary.json", rows)

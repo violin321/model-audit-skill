@@ -70,4 +70,8 @@ python3 -B "$audit" run --client 'codex' --bank 'demoBank' --no-iq --plan
 
 采样会逐题存储整数。续采需同客户端、版本、线路和锁版。36 题齐全后才能入库，至少两个不同批次分别入库为 labelA、labelB 才能训练。仅在明确要求采样、入库或重训时执行对应动作。留出校准通过才原子写入私库，使用 `detect 文件 --bank 'demoBank'` 离线评分。
 
-结果位于 `~/.local/share/model-audit/`，每次实测单独生成 report.md、report.html、summary.json，`--png` 增加每行摘要图。报告注明有效数、失败、分数、错题、候选及概率可用性、路由证据和历史可比性。闭集相似度和自述无法证明身份。无可比证据时保留未知。
+## 报告
+
+每次 `run` 实测在 `~/.local/share/model-audit/` 下创建独立目录，默认只生成 `report.md` 和 `summary.json`。直接用 Markdown 汇报，默认不生成、不发布也不发送 HTML。仅当用户明确要求网页版或可视化报告时，才给 `run` 加 `--html`，额外生成本地 `report.html`。`--png` 另存每行摘要图。
+
+报告注明有效数、失败、分数、错题、候选及概率可用性、路由证据和历史可比性。闭集相似度和自述无法证明身份。无可比证据时保留未知。

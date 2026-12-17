@@ -180,6 +180,7 @@ def options():
     live.add_argument("--count", type=int, choices=range(4), default=3)
     live.add_argument("--fixed", type=int, nargs="+", metavar="1..36")
     live.add_argument("--save-numbers", action="store_true")
+    live.add_argument("--html", action="store_true", help="额外生成离线网页 report.html")
     live.add_argument("--identity", choices=["quick", "full"])
     live.add_argument(
         "--rounds", type=int, choices=range(1, 31), default=1, metavar="1..30"
@@ -431,7 +432,7 @@ def live(args):
             rows[: args.rounds], rows[args.rounds :]
         )
     past = list(history())
-    print(save(rows, args.png, saved_numbers))
+    print(save(rows, args.png, saved_numbers, html=args.html))
     for row in rows:
         if failed(args, row, compare(row, past)):
             return 2

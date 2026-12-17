@@ -17,7 +17,7 @@ codex magpie/example/lumo-2.1 high quick seed 42 有效 4/4 答对 11/12 served 
 codex magpie/example/brio-3.2 high quick seed 42 有效 4/4 答对 9/12 served example/brio-3.2 lumo-2.0 63.50%
 ```
 
-离线打开 `report.html`，每轮卡片直接列出数字指纹 Top 3。右侧请求的是 `brio-3.2`，首位却是 `lumo-2.0`，因此出现黄色提醒。展开「查看本轮详情」可核对错题、日志和样本摘要。`report.md` 在每轮指纹明细中提供相同的候选、合计和提示。
+默认阅读 `report.md`，每轮指纹明细列出 Top 3、家族合计和偏离提醒。下图是可选的网页版预览。使用 `run --html` 后，可离线打开 `report.html`。右侧请求的是 `brio-3.2`，首位却是 `lumo-2.0`，因此出现黄色提醒。展开「查看本轮详情」可核对错题、日志和样本摘要。
 
 ![虚构报告的两张卡片显示 Top 3 概率条、家族合计，以及右侧请求与首位候选偏离的黄色徽章](docs/preview-report.png)
 
@@ -104,10 +104,10 @@ MODEL_AUDIT_CODEX_MODEL='example/demo' MODEL_AUDIT_CODEX_EFFORT='high' python3 -
 
 ## 结果与隐私
 
-- `run` 实测将结果放入 `~/.local/share/model-audit/` 下独立的运行目录。`report.md` 和 `report.html` 用于阅读，`summary.json` 用于复算统计和比较，`--png` 额外生成每行摘要图。
+- `run` 实测在 `~/.local/share/model-audit/` 下创建独立目录，默认只生成供阅读的 `report.md` 和供复算统计、比较的 `summary.json`。助手直接用 Markdown 汇报，默认不生成、不发布也不发送 HTML。仅当用户明确要求网页版或可视化报告时，才加 `--html` 额外生成本地 `report.html`。`--png` 额外生成每行摘要图。
 - 摘要可能包含渠道、模型 ID、档位、版本、用量、观测值和失败原因。Codex 尝试关联 `~/.config/magpie/usage.jsonl` 和 `routing/` 下当日新增的同会话记录。缺失或冲突时，路由证据可能不足。分享结果前请检查这些字段。
 - `--save-numbers` 额外保存 `numbers.json`，可用于 `detect`。`sample` 会保存数字样本，`enroll` 和 `retrain` 会写入本机参考库及训练结果。请妥善保管这些文件。
-- `history` 显示运行目录名。`compare 目录名A 目录名B` 比较两次运行，`export 目录名` 输出 JSONL，`watch` 对历史执行一次阈值检查。`run` 或 `watch` 触发阈值时返回 2，参数错误也可能返回 2，请结合输出判断。检查失败样本可加 `--fail-on-error`。
+- `history` 显示运行目录名，`history --html` 将历史网页输出到标准输出。`compare 目录名A 目录名B` 比较两次运行，`export 目录名` 输出 JSONL，`watch` 对历史执行一次阈值检查。`run` 或 `watch` 触发阈值时返回 2，参数错误也可能返回 2，请结合输出判断。检查失败样本可加 `--fail-on-error`。
 
 ## 上游致谢与授权范围
 
